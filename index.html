@@ -1,0 +1,50 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Afterprint • A monochrome puzzle</title>
+<style>
+*{box-sizing:border-box}body{background:#181818;color:#eee;margin:0;font:15px/1.55 system-ui}main{width:min(1000px,92%);margin:auto}header,footer,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}header,footer,small,b{font:12px monospace;letter-spacing:1.5px;text-transform:uppercase}header,footer{padding:22px 0;border-bottom:1px solid #555}article{display:grid;grid-template-columns:1fr 1.45fr;align-items:center;gap:6%;padding:5vh 0}h1{font:italic  clamp(54px,7vw,96px)/1 Georgia;letter-spacing:-.07em;margin:20px 0}p{color:#bbb;max-width:35ch}button{cursor:pointer;color:inherit;background:none;border:1px solid #777;border-radius:5px;padding:11px;font:inherit}button:hover,button:focus-visible{outline:2px solid #fff}#grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;background:#606060;padding:10px;box-shadow:0 18px 50px #0006}#grid button{padding:0;aspect-ratio:1;border:0;border-radius:2px;font:bold clamp(18px,3vw,34px) Georgia;position:relative;background:#aaa;color:#171717}#grid .W{background:#fafafa}#grid .B{background:#111;color:white}#grid .wall{background:repeating-linear-gradient(135deg,#424242 0 2px,#535353 2px 5px)}#grid .here:after{content:'';position:absolute;inset:23%;background:var(--ink);border-radius:50%;box-shadow:0 0 0 3px #888,0 4px 9px #0005}#grid .hint{outline:3px dashed white;outline-offset:-6px}#status{min-height:3.4em;color:white}#phase{background:#fafafa;color:black;padding:10px;display:inline-block}footer{border-top:1px solid #555;border-bottom:none}dialog{background:#eee;padding:35px;text-align:center}dialog::backdrop{background:#000b}#next{background:#111;color:white} @media(max-width:700px){article{display:flex;flex-direction:column;gap:16px;padding:16px 0}section,aside{width:100%}h1{font-size:48px;margin:6px 0}p{margin:6px 0;max-width:none}header,footer{font-size:10px;padding:12px 0}#phase{float:right;margin-top:12px}#status{min-height:1.5em}#grid{max-width:52vh;margin:auto}nav button{padding:6px 12px}}
+</style>
+<main><header><span>◩ &nbsp; Darkroom / 01</span><span id=num></span></header>
+<article><aside><b id=phase></b><h1>Afterprint</h1>
+<p>Collect three diamonds, then reach the frame □.</p>
+<p>Step onto your shade or grey. Every step flips your shade except on <strong>=</strong>. Stripes block you.</p>
+<p id=status aria-live=polite></p>
+<nav><button id=undo>↶ Undo</button><button id=reset>Reset</button><button id=hint>Hint</button></nav></aside>
+<section><div id=grid aria-label="Puzzle board"></div></section></article>
+<footer><span id=stats></span><span>Tap neighbours / arrow keys</span></footer></main>
+<dialog id=end><h2 id=result></h2><button id=next>Next plate →</button></dialog>
+<script src=engine.js></script><script>
+const $=id=>document.getElementById(id)
+let no=1,l,s,past,par
+function start(){l=plate(no);s=l.start;past=[];par=solve(l,s).length;draw('Start at the bottom left.')}
+function draw(msg){
+ let [x,y,p,m]=s
+ $('grid').replaceChildren()
+ $('num').textContent='Plate '+String(no).padStart(2,'0')+' / 12'
+ $('phase').textContent=p?'● Black':'○ White'
+ $('phase').style.cssText=p?'background:black;color:white':''
+ $('stats').textContent='◆ '+[1,2,4].filter(bit=>m&bit).length+'/3 · Moves '+past.length+' · Par '+par
+ $('status').textContent=msg||''
+ l.map.forEach((row,j)=>row.forEach((c,i)=>{
+ let b=document.createElement('button'),here=i===x&&j===y
+ b.className=(c==='#'?'wall':c)+(here?' here':'')
+ b.style.setProperty('--ink',p?'black':'white')
+ let diamond=c==='o'&&!(m&(1<<l.dots.indexOf(j*7+i)))
+ b.textContent=here?'':diamond?'◆':c==='E'?'□':c==='='?'=':''
+ b.setAttribute('aria-label',[j+1,i+1,here?'player':diamond?'diamond':({'#':'wall',W:'white',B:'black',E:'exit','=':'hold'})[c]||'grey'].join(' '))
+ b.onclick=()=>{let d=sides.findIndex(([a,b])=>x+a===i&&y+b===j);if(d>=0)move(d);else $('status').textContent='Choose a neighbouring square.'}
+ $('grid').append(b)
+ }))
+}
+function move(d){
+ let n=step(l,s,d)
+ if(!n){$('status').textContent='Blocked. Try grey or your own shade.';return}
+ past.push(s);s=n;draw(!solve(l,s)?'Dead end. Undo your last move.':l.map[s[1]][s[0]]==='E'&&s[3]!==7?'Collect the remaining diamonds.':'')
+ if(won(l,s)){$('result').textContent=(no===12?'Series complete':'Plate developed')+' · '+past.length+' moves / par '+par;$('next').textContent=no===12?'Play again':'Next plate →';$('end').showModal()}
+}
+$('end').oncancel=e=>e.preventDefault()
+$('next').onclick=()=>{$('end').close();no=no%12+1;start()}
+$('undo').onclick=()=>{if(past.length){s=past.pop();draw()}}
+$('reset').onclick=start
+$('hint').onclick=()=>{let path=solve(l,s);if(!path)return draw('Undo to recover.');let [a,b]=sides[path[0]];draw('Shortest route: '+path.length+' steps left.');$('grid').children[(s[1]+b)*7+s[0]+a].classList.add('hint')}
+document.onkeydown=e=>{if($('end').open)return;let d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(d>=0){e.preventDefault();move(d)}}
+start()
+</script></html>
